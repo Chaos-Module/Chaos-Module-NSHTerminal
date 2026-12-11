@@ -1,10 +1,18 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "cube_plugin.h"
 #define HISTORY 8192u
-/* Native 24px font: <=11 full-width glyphs, seven 32px rows in 235px.
- * Conservative columns also bound wide Latin letters without font guesses. */
-#define COLUMNS 11u
-#define VIEW_LINES 7u
+/* 20px MiSans, 284px viewport. Conservative tenths-of-em advances match
+ * the shared component wrapping policy; eight rows fit with line padding. */
+#define LINE_UNITS 142u
+#define VIEW_LINES 8u
+static unsigned advance(uint8_t c) {
+ switch(c){
+ case 'i':case 'j':case 'l':case 'I':case '.':case ',':case ':':case ';':case '!':case '|':case '\'':return 4;
+ case ' ':case '-':case '_':case '/':case '\\':case '(':case ')':case 'f':case 'r':case 't':return 5;
+ case 'm':case 'w':case 'M':case 'W':case '@':case '%':return 11;
+ default:return c>=128?11:c>='A'&&c<='Z'?9:7;
+ }
+}
 static const cube_terminal_host_v1 *api;
 static uint8_t history[HISTORY+1],draft[512];
 static uint32_t used,scroll,draft_length;
@@ -40,8 +48,8 @@ static void output(uint8_t c){
 /* Row starts are computed, not retained pointers into a moving history buffer. */
 static uint32_t line_count(void){
  uint32_t lines=1,width=0;
- for(uint32_t i=0;i<used;){uint8_t c=history[i];unsigned n=utf8_length(c),w=1;
-  if(c=='\n'){lines++;width=0;i++;continue;}if(width+w>COLUMNS){lines++;width=0;}width+=w;i+=n;
+ for(uint32_t i=0;i<used;){uint8_t c=history[i];unsigned n=utf8_length(c),w=advance(c);
+  if(c=='\n'){lines++;width=0;i++;continue;}if(width+w>LINE_UNITS){lines++;width=0;}width+=w;i+=n;
  }return lines;
 }
 static void receive(void){
@@ -54,8 +62,8 @@ static uint32_t view(uint8_t out[1025]){
  uint32_t total=line_count();if(scroll>=total)scroll=total-1;
  uint32_t end=total-scroll,start=end>VIEW_LINES?end-VIEW_LINES:0,line=0,width=0,written=0;
  for(uint32_t i=0;i<used && line<end;){
-  uint8_t c=history[i];unsigned n=utf8_length(c),w=1;
-  if(c!='\n' && width+w>COLUMNS){if(line>=start && line+1<end)out[written++]='\n';line++;width=0;}
+  uint8_t c=history[i];unsigned n=utf8_length(c),w=advance(c);
+  if(c!='\n' && width+w>LINE_UNITS){if(line>=start && line+1<end)out[written++]='\n';line++;width=0;}
   if(line>=end)break;
   if(line>=start && written+n<1024)for(unsigned j=0;j<n;j++)out[written++]=history[i+j];
   i+=n;if(c=='\n'){line++;width=0;}else width+=w;

@@ -29,6 +29,11 @@ int main(void){
  used=0;sequence_length=0;const uint8_t sample[]={27,'[','3','1','m',0xe4,0xb8,0xad,'\n'};
  for(unsigned i=0;i<sizeof(sample);i++)output(sample[i]);assert(used==4&&!memcmp(history,"中\n",4));
  output(0xff);assert(history[used-1]=='?');
+ used=scroll=0;sequence_length=escape=0;
+ const char *banner="[NSH started]\nNuttShell (NSH)\nap> ls";
+ for(unsigned i=0;banner[i];i++)output((uint8_t)banner[i]);
+ uint8_t banner_view[1025];view(banner_view);assert(strcmp((char*)banner_view,banner)==0&&line_count()==3);
+ assert(advance('W')>advance('i')&&advance(0xe4)==11);
  for(unsigned i=0;i<10000;i++)output('a');assert(used<=HISTORY);uint8_t text[1025];assert(view(text)<1025);
  assert(cube_plugin.event(0,10)==0);assert(cube_plugin.render(0,&ui.input.chinese.keyboard.layout.file.file.directory.ui)==0&&navigated==1);
  closing=1;assert(cube_plugin.deactivate()==-16&&api);closing=0;assert(cube_plugin.deactivate()==0&&!api&&closed==2);
