@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "cube_plugin.h"
 #define HISTORY 8192u
+/* Native 24px font: <=11 full-width glyphs, seven 32px rows in 235px.
+ * Conservative columns also bound wide Latin letters without font guesses. */
+#define COLUMNS 11u
+#define VIEW_LINES 7u
 static const cube_terminal_host_v1 *api;
 static uint8_t history[HISTORY+1],draft[512];
 static uint32_t used,scroll,draft_length;
@@ -36,8 +40,8 @@ static void output(uint8_t c){
 /* Row starts are computed, not retained pointers into a moving history buffer. */
 static uint32_t line_count(void){
  uint32_t lines=1,width=0;
- for(uint32_t i=0;i<used;){uint8_t c=history[i];unsigned n=utf8_length(c),w=n>=3?2:1;
-  if(c=='\n'){lines++;width=0;i++;continue;}if(width+w>26){lines++;width=0;}width+=w;i+=n;
+ for(uint32_t i=0;i<used;){uint8_t c=history[i];unsigned n=utf8_length(c),w=1;
+  if(c=='\n'){lines++;width=0;i++;continue;}if(width+w>COLUMNS){lines++;width=0;}width+=w;i+=n;
  }return lines;
 }
 static void receive(void){
@@ -48,10 +52,10 @@ static void receive(void){
 }
 static uint32_t view(uint8_t out[1025]){
  uint32_t total=line_count();if(scroll>=total)scroll=total-1;
- uint32_t end=total-scroll,start=end>8?end-8:0,line=0,width=0,written=0;
+ uint32_t end=total-scroll,start=end>VIEW_LINES?end-VIEW_LINES:0,line=0,width=0,written=0;
  for(uint32_t i=0;i<used && line<end;){
-  uint8_t c=history[i];unsigned n=utf8_length(c),w=n>=3?2:1;
-  if(c!='\n' && width+w>26){if(line>=start && line+1<end)out[written++]='\n';line++;width=0;}
+  uint8_t c=history[i];unsigned n=utf8_length(c),w=1;
+  if(c!='\n' && width+w>COLUMNS){if(line>=start && line+1<end)out[written++]='\n';line++;width=0;}
   if(line>=end)break;
   if(line>=start && written+n<1024)for(unsigned j=0;j<n;j++)out[written++]=history[i+j];
   i+=n;if(c=='\n'){line++;width=0;}else width+=w;
@@ -85,8 +89,8 @@ static void sent(int rc){if(rc==-95)note("\n[当前固件PTY不支持Ctrl-C信�
 static int32_t event(uint32_t page,uint32_t action){
  if(!api||page)return -22;
  switch(action){
- case 1:scroll+=8;break;
- case 2:scroll=scroll>8?scroll-8:0;break;
+ case 1:scroll+=VIEW_LINES;break;
+ case 2:scroll=scroll>VIEW_LINES?scroll-VIEW_LINES:0;break;
  case 3:{int rc=api->settings.request_text(host()->owner,draft,draft_length,11);pending=rc==0;if(rc<0)note("\n[请启用键盘模块]\n");break;}
  case 4:sent(api->terminal_write(host()->owner,(const uint8_t*)"\n",1));break;
  case 5:sent(api->terminal_write(host()->owner,(const uint8_t*)"\3",1));break;
