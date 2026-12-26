@@ -1,9 +1,9 @@
 #include <assert.h>
 #include <string.h>
 #include "src/main.c"
-static int starts,closed=0,closing=0,writes,write_error;
+static int start_result,starts,closed=0,closing=0,writes,write_error;
 static uint32_t input_state=2;static uint8_t sent_bytes[513];static char input_bytes[513]="echo hello";
-static int32_t start(uint32_t o){assert(o==2);starts++;return 0;}
+static int32_t start(uint32_t o){assert(o==2);starts++;return start_result;}
 static int32_t write(uint32_t o,const uint8_t*b,uint32_t n){assert(o==2&&n<=512);if(write_error)return -11;memcpy(sent_bytes,b,n);sent_bytes[n]=0;writes++;return 0;}
 static int32_t read(uint32_t o,uint8_t*out,uint32_t n){(void)out;assert(o==2&&n==512);return 0;}
 static int32_t close_terminal(uint32_t o){assert(o==2);closed++;return closing?-16:0;}
@@ -21,6 +21,11 @@ int main(void){
  cube_controls_ui_v1 ui={.input={.chinese={.keyboard={.layout={.file={.file={.directory={.ui={.size=sizeof(ui),.abi=1,.owner=2}}},.navigate=navigate},.configure_page=layout}}}},.text_panel=panel,.action_pair=pair};
  assert(cube_plugin.render(0,&ui.input.chinese.keyboard.layout.file.file.directory.ui)==0&&panel_calls==1&&pairs==5);
  assert(cube_plugin.event(0,7)==0&&starts==1);
+ start_result=-5;used=0;assert(cube_plugin.event(0,7)==0);
+ assert(used && strstr((char*)history,"终端任务启动失败"));
+ start_result=-16;used=0;assert(cube_plugin.event(0,7)==0);
+ assert(used && strstr((char*)history,"会话仍在运行"));
+ start_result=0;
  assert(cube_plugin.event(0,3)==0);assert(cube_plugin.event(0,11)==0&&writes==1&&strcmp((char*)sent_bytes,"echo hello\n")==0);
  write_error=1;assert(cube_plugin.event(0,3)==0);assert(cube_plugin.event(0,11)==0&&draft_length==10);write_error=0;
  input_state=3;assert(cube_plugin.event(0,3)==0);assert(cube_plugin.event(0,11)==0&&writes==1);

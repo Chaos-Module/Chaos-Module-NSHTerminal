@@ -103,7 +103,12 @@ static int32_t event(uint32_t page,uint32_t action){
  case 4:sent(api->terminal_write(host()->owner,(const uint8_t*)"\n",1));break;
  case 5:sent(api->terminal_write(host()->owner,(const uint8_t*)"\3",1));break;
  case 6:sent(api->terminal_write(host()->owner,(const uint8_t*)"exit\n",5));break;
- case 7:if(api->terminal_start(host()->owner)<0)note("\n[会话仍在运行，退出后可重开]\n");break;
+ case 7:{
+  int rc=api->terminal_start(host()->owner);
+  if(rc==-16)note("\n[会话仍在运行，退出后可重开]\n");
+  else if(rc<0)note("\n[终端任务启动失败，请稍后重试]\n");
+  break;
+ }
  case 8:used=scroll=0;sequence_length=escape=0;break;
  case 9:scroll=0;break;
  case 10:leaving=1;break;
